@@ -1,0 +1,20 @@
+import assert from 'node:assert/strict';
+import {readFileSync,writeFileSync,mkdirSync} from 'node:fs';
+import {makeSnapshot} from './demo-fixture.mjs';
+const root=new URL('../',import.meta.url),read=p=>readFileSync(new URL(p,root),'utf8');
+let html=read('Index.html');
+function replace(a,b){assert.equal(html.split(a).length,2,'Template changed: '+a);html=html.replace(a,()=>b);}
+const fixture=JSON.stringify(makeSnapshot()).replace(/</g,'\\u003c');
+const adapter=read('scripts/demo-adapter.cjs');
+replace('<head>',"<head><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'\"><script>"+adapter+"\nconst DEMO_DATA="+fixture+";window.google={script:{run:createRunner(()=>DEMO_DATA)}};const demoPreferences=new Map();const demoStorage={getItem:k=>demoPreferences.get(k)||null,setItem:(k,v)=>demoPreferences.set(k,String(v))};</script>");
+replace('<body>','<body><aside role="note" style="padding:9px;background:#382b15;color:#ffe4a3;text-align:center;font-size:12px;font-weight:700">PUBLIC DEMO · FICTIONAL RECORDS · READ ONLY</aside>');
+html=html.replace(/\blocalStorage\b/g,'demoStorage');
+replace("renderGroupedMonthCards('expensesList', filtered, true);","renderGroupedMonthCards('expensesList', filtered, false);");
+replace('  <button class="fab-add" onclick="openAddModal()" aria-label="Add Expense">','  <button class="fab-add" hidden disabled style="display:none" aria-label="Private installation only">');
+replace('id="downloadPdfBtn" onclick="downloadMonthlyPdf()"','id="downloadPdfBtn" disabled title="Server PDF available in private app"');
+replace('Download Monthly PDF Statement','PDF export · private app');
+replace("(item.blocked ? '<p>Review the source status and ledger before retrying this bill.</p>' :", "(true ? '<p>Fictional queue preview. Review and import are available in the private app.</p>' :");
+replace("setSyncStatus('ok', 'Synced ' + (data.syncedAt || 'now'));","setSyncStatus('ok', 'Demo loaded');");
+for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new Function(m[1]);
+mkdirSync(new URL('dist/',root),{recursive:true});writeFileSync(new URL('dist/index.html',root),html);writeFileSync(new URL('dist/.nojekyll',root),'');
+console.log('Built self-contained fictional preview.');
